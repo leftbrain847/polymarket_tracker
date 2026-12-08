@@ -71,7 +71,7 @@ def fetch_markets_window(end_min, end_max):
                 seen.add(cid)
                 rows.append(m)
                 new += 1
-        if new == 0:  # Gamma ignoring offset would otherwise loop until the job timeout
+        if new == 0 or len(page) < 500:  # a short page is the last; Gamma ignoring offset would otherwise loop
             return rows
         offset += len(page)
 
