@@ -1,4 +1,5 @@
 """Thin client for Polymarket's public Gamma and Data APIs. Standard library only; fails loudly on surprises."""
+import http.client
 import json
 import time
 import urllib.error
@@ -23,7 +24,8 @@ def get(url, params):
                 time.sleep(int(ra) if ra.isdigit() else 2 ** attempt)
                 continue
             raise SystemExit(f"HTTP {e.code} on {url}?{q}\n{e.read()[:300]!r}")
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException, json.JSONDecodeError) as e:
+            # URLError, timeouts and connection resets mid-read (ConnectionResetError, IncompleteRead) all retry
             last = e
             time.sleep(2 ** attempt)
     raise SystemExit(f"Gave up on {url}?{q} after retries: {last}")

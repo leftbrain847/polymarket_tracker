@@ -197,3 +197,27 @@ def test_nightly_pulls_newest_and_missing_months():
     have = ["report_2026-01.txt", "report_2026-03.txt", "positions_2026-02.csv.gz"]
     assert plan.months_to_pull("schedule", have, cfg) == ["2026-02", "2026-03", "2026-04"]
     assert plan.months_to_pull("push", have, cfg) == ["2026-01", "2026-02", "2026-03", "2026-04"]
+
+
+def test_get_retries_a_connection_reset(monkeypatch):
+    import api
+    calls = []
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"ok": 1}'
+
+    def fake_urlopen(req, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ConnectionResetError(104, "Connection reset by peer")
+        return Resp()
+    monkeypatch.setattr(api.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(api.time, "sleep", lambda s: None)
+    assert api.get("https://example.test/x", {}) == {"ok": 1} and len(calls) == 2
