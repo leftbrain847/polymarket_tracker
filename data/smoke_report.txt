@@ -1,0 +1,37 @@
+markets: 20
+fills: 60482 (BUY 46664, SELL 13818)
+unique wallets: 4799
+markets with payouts: 15 / 20
+markets missing resolution: 5
+conditions in truncated batches (not scored): 0
+conditions with unlabeled fills (not scored): 0
+markets failing zero-sum check (> 1% of volume): 0
+
+per market: fills | gamma volume | sum of wallet PnL (near 0 = complete) | question
+     3056 |     500,000 |         -0 | Will AC Milan win on 2026-10-25?
+     2740 |     499,942 |         -0 | European Open: Arthur Fils vs Alex Michelsen
+     7343 |     499,683 |       SKIP | no payout: Iran charges Hormuz fees by September 30?
+     2315 |     499,533 |         -0 | Milwaukee Brewers vs. Chicago Cubs
+      309 |     499,516 |         -0 | Spread: Falcons (-10.5)
+     2026 |     499,448 |         -0 | US Open ATP: Alexander Bublik vs J.J. Wolf
+     5743 |     499,365 |          0 | LoL: FlyQuest vs Shopify Rebellion - Game 2 Winner
+     3264 |     499,353 |          0 | Counter-Strike: Spirit vs M80 (BO3) - ESL Pro League Group S
+     9511 |     499,242 |       SKIP | no payout: Will Houston Dynamo FC win the 2026 MLS Cup?
+      999 |     499,229 |          0 | Spread: Pacers (-2.5)
+     1545 |     499,137 |         -0 | Cardinals vs. Chiefs
+     3413 |     499,099 |          0 | Bulls vs. Raptors
+     1849 |     499,006 |         -0 | Toronto Blue Jays vs. Baltimore Orioles
+      762 |     498,760 |         -0 | North Carolina Central vs. Delaware State
+     4152 |     498,757 |         -0 | Will Olympique de Marseille win on 2026-11-22?
+      522 |     498,717 |       SKIP | no payout: Will Marcus Semien win the 2026 AL Platinum Glove award?
+     3307 |     498,704 |         -0 | Samsun: Cagla Buyukakcay vs Linda Klimovicova
+     4933 |     498,615 |       SKIP | no payout: Iran-Oman Hormuz Agreement by November 30?
+      816 |     498,163 |       SKIP | no payout: Will Giannis Antetokounmpo play for the Dallas Mavericks in 
+     1877 |     498,141 |          0 | Senators vs. Maple Leafs
+
+top 5 wallet-market results:
+  0xf0318c32136c2db7fec88b84869aee6a1106c80c    128,737 | Spread: Falcons (-10.5)
+  0x3c3ac5fb217e2aee15e00198f4c47f6bb29c8b5f     94,627 | North Carolina Central vs. Delaware State
+  0x2c335066fe58fe9237c3d3dc7b275c2a034a0563     92,420 | Spread: Pacers (-2.5)
+  0x224a89dbe0db0d6124b335edabd15b3f877da3d5     71,974 | Milwaukee Brewers vs. Chicago Cubs
+  0x1f3a646ce5cbe2c70270e7a46161d89b7c7b895d     54,565 | Senators vs. Maple Leafs
