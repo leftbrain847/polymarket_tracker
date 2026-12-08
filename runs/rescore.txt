@@ -1,0 +1,2 @@
+# Edit this file in a PR to re-score the existing month files on merge (no pulling).
+2026-12-08 page keeps every price band; max avg price filter

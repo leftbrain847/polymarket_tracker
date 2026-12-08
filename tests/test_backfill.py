@@ -221,3 +221,17 @@ def test_get_retries_a_connection_reset(monkeypatch):
     monkeypatch.setattr(api.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(api.time, "sleep", lambda s: None)
     assert api.get("https://example.test/x", {}) == {"ok": 1} and len(calls) == 2
+
+
+def test_page_keeps_every_price_band():
+    from config import Config
+    cfg = Config(page_min_bets=1, page_per_group=1, page_price_bands=(0.5, 1.01), page_bet_tiers=(1,))
+    mk = {"0xm": {"outcomes": '["Yes", "No"]', "question": "Q", "category": "NBA", "end": "2026-01-10T00:00:00"}}
+
+    def bets(p, won):
+        return [{"cid": "0xm", "first": 1, "p": p, "won": won, "held": 0, "wager": 1, "payout_if_hit": 1,
+                 "pnl": 1 if won else -1, "fills": 1, "hit": 1.0 if won else 0.0, "category": "NBA"}]
+    by = {"0xcloser": bets(0.99, True), "0xcloser2": bets(0.99, True), "0xpicker": bets(0.3, False)}
+    out = analyze.page_data(by, mk, cfg=cfg)
+    # one per band: the cheap-price band keeps its only wallet even though it lost
+    assert sorted(w[0] for w in out["w"]) == ["0xcloser", "0xpicker"]
