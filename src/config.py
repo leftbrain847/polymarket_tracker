@@ -21,6 +21,7 @@ class Config:
     max_pages_per_batch: int = 3000    # ~3M fills; a batch over this is reported and left unscored
     taker_only: bool = False           # False = include maker rows
     sleep_s: float = 0.02
+    time_budget_s: int = 300 * 60      # stop pulling a month after this; the rest is marked unscored, files still written
 
     # scoring
     min_markets: int = 10              # a wallet needs this many scored markets to be ranked
@@ -54,6 +55,7 @@ class Config:
     # output
     out_dir: str = "out"
     release_tag: str = "backfill"      # month files are uploaded as assets of this release
+    min_months_ok: int = 9             # analyze refuses to publish if fewer months came from this run
 
 
 CONFIG = Config()

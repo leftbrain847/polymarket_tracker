@@ -1,20 +1,22 @@
 # Backfill: one job per month (in parallel) pulls every resolved market >= the volume floor and every wallet's
 # fills, rolled up to positions, and uploads them as assets of the `backfill` release. Then one job scores all
 # wallets and pushes the report + top wallets to the `results` branch (never main).
+# Runs only when runs/backfill.txt (or this file) changes on main, so ordinary code merges don't restart a
+# multi-hour pull. To re-run: edit runs/backfill.txt in a PR.
 name: backfill
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", ".github/workflows/backfill.yml"]
+    paths: ["runs/backfill.txt", ".github/workflows/backfill.yml"]
 
 permissions:
   contents: read
 
 concurrency:
   group: backfill
-  cancel-in-progress: true
+  cancel-in-progress: false   # never kill a running pull; a new run queues behind it
 
 jobs:
   plan:

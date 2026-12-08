@@ -40,11 +40,15 @@ def fetch_markets(end_min, end_max):
         })
         if not page:
             return rows
+        new = 0
         for m in page:
             cid = (m.get("conditionId") or "").lower()
             if cid and cid not in seen:
                 seen.add(cid)
                 rows.append(m)
+                new += 1
+        if new == 0:  # Gamma ignoring offset would otherwise loop until the job timeout
+            return rows
         offset += len(page)
 
 
