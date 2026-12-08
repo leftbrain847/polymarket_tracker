@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-app
 .band{padding:clamp(20px,3.5vw,44px) max(5vw,14px);max-width:1240px;margin:0 auto}
 h1{font-size:clamp(28px,4.6vw,42px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
 p{max-width:70ch;margin:0 0 10px}.mute{color:var(--mute)}.small{font-size:14px}
-.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px;gap:12px 16px;align-items:end;background:var(--soft);padding:14px;border-radius:8px;margin:14px 0}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:720px;gap:12px 16px;align-items:end;background:var(--soft);padding:14px;border-radius:8px;margin:14px 0}
 .filters label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
 .filters input,.filters select{height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
 .count{display:inline-block;background:var(--slab);color:#101418;padding:2px 10px;font-weight:700;border-radius:3px}
@@ -38,10 +38,11 @@ a{color:inherit}.scroll{overflow-x:auto}
 <section class="band">
 <p class="mute small" id="src">polymarket_tracker · loading the latest data…</p>
 <h1>Polymarket wallets by win rate</h1>
-<p>A win is a bet the wallet ended up profiting on. <b>Earlier</b> and <b>Later</b> are its win rate on bets placed before and after the middle of the period, which shows whether it kept winning. <b>Avg price</b> is what it paid on average for its side: winning at 90¢+ means backing heavy favourites.</p>
+<p>A win is a bet the wallet ended up profiting on. <b>Earlier</b> and <b>Later</b> are its win rate on bets placed before and after the middle of the period, which shows whether it kept winning. <b>Avg price</b> is what it paid on average for its side: winning at 90¢+ means backing heavy favourites, and 97¢+ usually means buying outcomes that were already decided ("closers"). <b>Max avg price</b> hides them; set it to 100 to see everyone.</p>
 <form class="filters" onsubmit="return false">
  <label>Min win %<input type="number" id="minw" min="0" max="100" step="5" value="70" inputmode="numeric"></label>
  <label>Min # of bets<input type="number" id="minb" min="1" value="5" inputmode="numeric"></label>
+ <label>Max avg price (¢)<input type="number" id="maxp" min="1" max="100" step="1" value="95" inputmode="numeric"></label>
 </form>
 <p><span class="count" id="cnt">Loading…</span> <span class="small mute" id="tot"></span></p>
 <div class="scroll"><table class="stack" id="t"><thead><tr><th>Wallet</th><th class="n">Win %</th><th class="n">Bets</th><th class="n">Earlier</th><th class="n">Later</th><th class="n">Avg price</th><th class="n">Profit</th><th>Category</th></tr></thead><tbody></tbody></table></div>
@@ -69,8 +70,8 @@ function load(D){M=D.m;const S=D.split;
   return {w:e[0],b:[...b].sort((a,c)=>c[10]-a[10]),n,wins,win:n?100*wins/n:0,ew,en,lw,ln,pnl,avg,cats:Object.keys(cats),cat}});
  shown=100;render();}
 function render(){
- const mw=+$('minw').value||0,mb=+$('minb').value||0;
- const rows=W.filter(r=>r.win>=mw&&r.n>=mb)
+ const mw=+$('minw').value||0,mb=+$('minb').value||0,mp=$('maxp').value===''?100:+$('maxp').value;
+ const rows=W.filter(r=>r.win>=mw&&r.n>=mb&&(r.avg==null||r.avg<=mp))
   .sort((a,b)=>b.win-a.win||b.n-a.n||b.pnl-a.pnl);
  $('cnt').textContent=rows.length.toLocaleString('en-US')+' wallets';$('tot').textContent='of '+W.length.toLocaleString('en-US');
  $('more').hidden=rows.length<=shown;
@@ -84,14 +85,14 @@ function render(){
   return row+`<tr class="det"><td colspan="8"><div class="scroll"><table class="bets"><thead><tr><th>Date</th><th>Market</th><th>Side</th><th class="n">Price</th><th class="n">Amount</th><th class="n">Result</th></tr></thead><tbody>${det}</tbody></table></div>
 <p class="small" style="margin:8px 0 0"><a href="https://polymarket.com/profile/${esc(r.w)}">Open on Polymarket</a> · <span class="mute">${esc(r.w)}</span></p></td></tr>`}).join('');
 }
-['minw','minb'].forEach(id=>$(id).addEventListener('input',()=>{shown=100;render()}));
+['minw','minb','maxp'].forEach(id=>$(id).addEventListener('input',()=>{shown=100;render()}));
 $('more').addEventListener('click',()=>{shown+=100;render()});
 $('t').addEventListener('click',e=>{const b=e.target.closest('.addr');if(!b)return;const w=b.dataset.w;open.has(w)?open.delete(w):open.add(w);render()});
 load(SAMPLE);
 document.getElementById('src').textContent='polymarket_tracker · sample of 15 resolved markets, Aug–Nov 2026 (the nightly feed was not reachable)';
 fetch(FEED,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{
  if(!D||!Array.isArray(D.w)||!Array.isArray(D.m)||!Array.isArray(D.months))throw new Error('bad feed');load(D);
- document.getElementById('src').textContent='polymarket_tracker · resolved markets '+D.months[0]+' to '+D.months[1]+' · updated '+D.updated+' · bets list shows each wallet\'s newest 60';
+ document.getElementById('src').textContent='polymarket_tracker · resolved markets '+D.months[0]+' to '+D.months[1]+' · updated '+D.updated+' · bets list shows each wallet\'s newest 40';
 }).catch(()=>{});
 }
 </script>

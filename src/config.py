@@ -60,8 +60,12 @@ class Config:
 
     # living page data (results branch: results/wallets_page.json, read by live/polymarket_tracker.html)
     page_min_bets: int = 5             # wallets below this never reach the page
-    page_max_wallets: int = 3000       # best win rates first, so the file stays phone-sized
-    page_bets_per_wallet: int = 60     # newest bets kept per wallet
+    # the page file keeps the best win rates within every (avg price band x bet-count tier) group, so the page's
+    # max-price and min-bets filters always have wallets left, instead of 3,000 near-certainty "closers"
+    page_price_bands: tuple = (0.60, 0.80, 0.90, 0.95, 1.01)   # upper edges of avg price paid
+    page_bet_tiers: tuple = (5, 20, 100)                        # lower edges of number of bets
+    page_per_group: int = 400
+    page_bets_per_wallet: int = 40     # newest bets kept per wallet
 
     months_override: tuple = ()        # set to pin exact months instead of the rolling window (tests, one-off runs)
 

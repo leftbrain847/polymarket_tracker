@@ -126,8 +126,18 @@ def usable_months(in_dir, run_id, cfg=C, pulled=None):
 
 def page_data(by_wallet, markets, cfg=C, now=None, months=None):
     """The living page's file: wallets with enough bets, best win rate first, newest bets first."""
-    ranked = sorted(((w, b) for w, b in by_wallet.items() if len(b) >= cfg.page_min_bets),
-                    key=lambda x: (-sum(b["won"] for b in x[1]) / len(x[1]), -len(x[1])))[:cfg.page_max_wallets]
+    groups = defaultdict(list)
+    for w, bets in by_wallet.items():
+        if len(bets) < cfg.page_min_bets:
+            continue
+        ps = [b["p"] for b in bets if b["p"] is not None]
+        avg = statistics.fmean(ps) if ps else 0.0
+        band = next(i for i, edge in enumerate(cfg.page_price_bands) if avg < edge or i == len(cfg.page_price_bands) - 1)
+        tier = max(i for i, lo in enumerate(cfg.page_bet_tiers) if len(bets) >= lo)
+        groups[(band, tier)].append((w, bets))
+    ranked = []
+    for g in sorted(groups):
+        ranked += sorted(groups[g], key=lambda x: (-sum(b["won"] for b in x[1]) / len(x[1]), -len(x[1])))[:cfg.page_per_group]
     cids = sorted({b["cid"] for _, bets in ranked for b in bets})
     idx = {c: i for i, c in enumerate(cids)}
     firsts = sorted(b["first"] for _, bets in ranked for b in bets)
