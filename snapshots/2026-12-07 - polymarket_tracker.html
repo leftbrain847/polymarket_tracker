@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head>
+<meta name="sprint-public" content="yes"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Polymarket wallet win rates</title>
 <meta name="claude:search" content="A filterable table of Polymarket wallets from a 15-market sample, one row per wallet, showing win rate, trade count, categories, side, amount wagered and payout if every bet hit. Filters for minimum win rate, trades and markets; tap a wallet to see each bet. Looks like a plain data audit table with a yellow highlight.">
 <style>
@@ -26,7 +27,7 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 th{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
 th button{all:unset;cursor:pointer;min-height:32px}th button:focus-visible{outline:3px solid var(--slab)}
 .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.addr{all:unset;cursor:pointer;font-family:ui-monospace,Menlo,monospace;font-size:13px;text-decoration:underline;padding:6px 0;display:inline-block}
+.addr{all:unset;cursor:pointer;font-family:ui-monospace,Menlo,monospace;font-size:13px;text-decoration:underline;min-height:44px;min-width:44px;display:inline-flex;align-items:center}
 .addr:focus-visible{outline:3px solid var(--slab)}
 .win{color:var(--ok);font-weight:700}.loss{color:var(--bad)}
 tr.det td{background:var(--soft);padding:10px}
