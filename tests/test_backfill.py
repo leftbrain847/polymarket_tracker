@@ -63,7 +63,12 @@ def test_fetch_markets_stops_when_offset_is_ignored(monkeypatch):
     calls = []
     monkeypatch.setattr(api, "get", lambda url, params: calls.append(1) or page)
     assert len(api.fetch_markets_window("2026-01-01", "2026-01-02")) == 2
-    assert len(calls) == 2
+    assert len(calls) == 1  # a short page ends the list
+    full = [{"conditionId": f"0x{i}"} for i in range(500)]
+    calls.clear()
+    monkeypatch.setattr(api, "get", lambda url, params: calls.append(1) or full)  # same full page every time
+    assert len(api.fetch_markets_window("2026-01-01", "2026-01-02")) == 500
+    assert len(calls) == 2  # the repeat adds nothing new, so it stops
 
 
 def test_fetch_markets_lists_one_day_at_a_time(monkeypatch):
