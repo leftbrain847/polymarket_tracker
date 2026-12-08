@@ -1,12 +1,14 @@
 # Backfill: one job per month (in parallel) pulls every resolved market >= the volume floor and every wallet's
 # fills, rolled up to positions, and uploads them as assets of the `backfill` release. Then one job scores all
 # wallets and pushes the report + top wallets to the `results` branch (never main).
-# Runs only when runs/backfill.txt (or this file) changes on main, so ordinary code merges don't restart a
-# multi-hour pull. To re-run: edit runs/backfill.txt in a PR.
+# Full window when runs/backfill.txt (or this file) changes on main or on a manual run; nightly it re-pulls only the
+# newest months and reuses the rest. Ordinary code merges don't restart a multi-hour pull.
 name: backfill
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * *"   # 2:17am ET nightly, before the index refresh at 4:13am ET: newest months only
   push:
     branches: [main]
     paths: ["runs/backfill.txt", ".github/workflows/backfill.yml"]
@@ -26,14 +28,11 @@ jobs:
       contents: write   # create the release that holds the data
     outputs:
       months: ${{ steps.m.outputs.months }}
+      window: ${{ steps.m.outputs.window }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - id: m
-        shell: bash
-        run: |
-          echo "months=$(cd src && python3 -c 'import json,config;print(json.dumps(list(config.CONFIG.months)))')" >> "$GITHUB_OUTPUT"
       - name: Make sure the data release exists
         shell: bash
         env:
@@ -43,6 +42,20 @@ jobs:
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --prerelease --title "Backfill data" \
               --notes "Public Polymarket fills rolled up per wallet per market, one set of files per month. Rebuilt by the backfill workflow."
+      - id: m
+        name: Months to pull
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
+          assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' || true)
+          months=$(cd src && python3 plan.py "$EVENT" $assets)
+          echo "pulling: $months" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "months=$months" >> "$GITHUB_OUTPUT"
+          # analyze scores this exact window, so a run that crosses midnight at month end can't shift it
+          echo "window=$(cd src && python3 -c 'import json,config;print(json.dumps(list(config.CONFIG.months)))')" >> "$GITHUB_OUTPUT"
 
   pull:
     needs: plan
@@ -69,12 +82,14 @@ jobs:
           MONTH: ${{ matrix.month }}
         run: |
           tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
-          # data first, report (which carries the run id) last, so a half-finished upload never looks current
+          # drop the old report first, then data, then the new report (which carries the run id): a half-finished
+          # upload has no report, so the next nightly run sees the month as missing and pulls it again
+          gh release delete-asset "$tag" report_"$MONTH".txt -R "$GITHUB_REPOSITORY" -y || true
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/markets_"$MONTH".csv.gz out/positions_"$MONTH".csv.gz out/resolutions_"$MONTH".csv.gz
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/report_"$MONTH".txt
 
   analyze:
-    needs: pull
+    needs: [plan, pull]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -94,6 +109,9 @@ jobs:
           cat in/report_*.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Score wallets
         shell: bash
+        env:
+          PULLED_MONTHS: ${{ needs.plan.outputs.months }}
+          WINDOW_MONTHS: ${{ needs.plan.outputs.window }}
         run: python3 src/analyze.py in results | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish results
         shell: bash

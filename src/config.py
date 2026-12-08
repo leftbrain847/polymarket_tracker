@@ -8,10 +8,9 @@ class Config:
     gamma_base: str = "https://gamma-api.polymarket.com"
     data_base: str = "https://data-api.polymarket.com"
 
-    # backfill window: one GitHub Actions job per month, run in parallel
-    months: tuple = ("2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05",
-                     "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11")
-    split_month: str = "2026-06"       # persistence test: rank on months before, test on this and after
+    # rolling window: the last `window_months` months up to this one; one Actions job per month pulled
+    window_months: int = 12
+    nightly_months: int = 2            # the nightly run re-pulls only the newest months (plus any missing)
     min_volume_usd: float = 10_000     # skip thin markets
 
     # trade pull
@@ -55,7 +54,36 @@ class Config:
     # output
     out_dir: str = "out"
     release_tag: str = "backfill"      # month files are uploaded as assets of this release
-    min_months_ok: int = 9             # analyze refuses to publish if fewer months came from this run
+    min_months_ok: int = 9             # analyze refuses to publish with fewer usable months than this
+
+    # living page data (results branch: results/wallets_page.json, read by live/polymarket_tracker.html)
+    page_min_bets: int = 5             # wallets below this never reach the page
+    page_max_wallets: int = 3000       # best win rates first, so the file stays phone-sized
+    page_bets_per_wallet: int = 60     # newest bets kept per wallet
+
+    months_override: tuple = ()        # set to pin exact months instead of the rolling window (tests, one-off runs)
+
+    @property
+    def months(self):
+        return tuple(self.months_override) or window(self.window_months)
+
+    @property
+    def split_month(self):
+        """Persistence test: rank on the first half of the window, test on the second."""
+        m = self.months
+        return m[len(m) // 2]
+
+
+def window(n, today=None):
+    """The last n calendar months up to and including today's month, oldest first, as YYYY-MM."""
+    from datetime import datetime, timezone
+    t = today or datetime.now(timezone.utc)
+    y, m = t.year, t.month
+    out = []
+    for _ in range(n):
+        out.append(f"{y:04d}-{m:02d}")
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return tuple(reversed(out))
 
 
 CONFIG = Config()
