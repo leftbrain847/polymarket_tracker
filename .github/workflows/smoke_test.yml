@@ -1,6 +1,6 @@
 # Pulls a small sample of resolved Polymarket markets, all their fills and resolutions,
 # and pushes the CSVs + report to the `smoke_results` branch (never main), so results
-# can be read back without Actions API access.
+# can be read back without Actions API access. Only successful runs publish.
 name: smoke_test
 
 on:
@@ -21,18 +21,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write   # only to push the smoke_results branch
+      contents: write   # only used by the last step, to push the smoke_results branch
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Pull markets, fills, resolutions
+        shell: bash   # -eo pipefail, so a script failure fails the step despite tee
         run: python3 src/smoke_test.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Push results to smoke_results branch
-        if: always()
+        if: success()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
         run: |
-          [ -d data ] || exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git switch --orphan smoke_results
           git add -f data
           git commit -q -m "smoke results ${GITHUB_SHA::7} $(date -u +%FT%TZ)"
-          git push -f origin smoke_results
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:smoke_results

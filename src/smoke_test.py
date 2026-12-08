@@ -25,11 +25,13 @@ def get(url, params):
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            if e.code == 429:
-                time.sleep(int(e.headers.get("Retry-After", 2)))
+            last = f"HTTP {e.code}"
+            if e.code == 429 or e.code >= 500:
+                ra = e.headers.get("Retry-After", "")
+                time.sleep(int(ra) if ra.isdigit() else 2 ** attempt)
                 continue
             raise SystemExit(f"HTTP {e.code} on {url}?{q}\n{e.read()[:300]!r}")
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, TimeoutError) as e:
             last = e
             time.sleep(2 ** attempt)
     raise SystemExit(f"Network failure on {url}: {last}")
@@ -62,9 +64,11 @@ def fetch_trades(cond_ids):
         else:
             params["limit"] = C.page_limit
         resp = get(f"{C.data_base}/v2/trades", params)
-        out += resp.get("data", [])
+        if not isinstance(resp, dict) or "data" not in resp or "pagination" not in resp:
+            raise SystemExit(f"FAIL: unexpected /v2/trades shape: {str(resp)[:300]}")
+        out += resp["data"]
         pages += 1
-        pag = resp.get("pagination", {})
+        pag = resp["pagination"]
         cursor = pag.get("next_cursor")
         if not pag.get("has_more") or not cursor:
             return out, False
@@ -97,27 +101,34 @@ def main():
     write_csv(f"{C.out_dir}/markets.csv", markets,
               ("conditionId", "question", "category", "endDate", "volumeNum", "outcomes"))
 
-    cond_ids = [m["conditionId"] for m in markets]
+    cond_ids = list(dict.fromkeys(m["conditionId"].lower() for m in markets))  # dedupe, keep order
     trades, resolutions, truncated = [], [], []
     for i in range(0, len(cond_ids), C.batch_size):
         batch = cond_ids[i:i + C.batch_size]
         t, trunc = fetch_trades(batch)
         trades += t
         truncated += batch if trunc else []
+        if t:
+            missing = [k for k in C.trade_columns if k not in t[0]]
+            if missing:
+                raise SystemExit(f"FAIL: /v2/trades rows lack {missing}; got {sorted(t[0])}")
         resolutions += fetch_resolutions(batch)
     write_csv(f"{C.out_dir}/trades.csv", trades, C.trade_columns)
     write_csv(f"{C.out_dir}/resolutions.csv", resolutions)
 
     payout = payouts_from_resolutions(resolutions)
-    pnl, unresolved = wallet_market_pnl(trades, payout)
+    pnl, unresolved, unlabeled = wallet_market_pnl(trades, payout)
+    trunc = set(truncated)
+    pnl = {k: v for k, v in pnl.items() if k[1] not in trunc}  # partial fills can't be scored
     write_csv(f"{C.out_dir}/wallet_market_pnl.csv",
               [{"wallet": w, "condition_id": c, "pnl_usd": round(v, 2)} for (w, c), v in pnl.items()])
 
-    vol = {m["conditionId"]: float(m.get("volumeNum") or 0) for m in markets}
-    titles = {m["conditionId"]: (m.get("question") or "")[:60] for m in markets}
+    vol = {m["conditionId"].lower(): float(m.get("volumeNum") or 0) for m in markets}
+    titles = {m["conditionId"].lower(): (m.get("question") or "")[:60] for m in markets}
     fills = {}
     for t in trades:
-        fills[t["condition_id"]] = fills.get(t["condition_id"], 0) + 1
+        c = t["condition_id"].lower()
+        fills[c] = fills.get(c, 0) + 1
     sides = {s: sum(1 for t in trades if t["side"] == s) for s in ("BUY", "SELL")}
     lines = [
         f"markets: {len(markets)}",
@@ -125,13 +136,20 @@ def main():
         f"unique wallets: {len({w for w, _ in pnl})}",
         f"markets with payouts: {len({c for c, _ in payout})} / {len(cond_ids)}",
         f"markets missing resolution: {len(unresolved)}",
-        f"conditions in truncated batches: {len(truncated)}",
+        f"conditions in truncated batches (not scored): {len(truncated)}",
+        f"conditions with unlabeled fills (not scored): {len(unlabeled)}",
         "",
         "per market: fills | gamma volume | sum of wallet PnL (near 0 = complete) | question",
     ]
     sums = market_sums(pnl)
+    flags = 0
     for cid in cond_ids:
-        lines.append(f"  {fills.get(cid, 0):>7} | {vol[cid]:>11,.0f} | {sums.get(cid, 0):>10,.0f} | {titles[cid]}")
+        s_ = sums.get(cid, 0)
+        flag = abs(s_) > C.zero_sum_tolerance * max(vol[cid], 1)
+        flags += flag
+        lines.append(f"  {fills.get(cid, 0):>7} | {vol[cid]:>11,.0f} | {s_:>10,.0f} | "
+                     f"{'FLAG ' if flag else ''}{titles[cid]}")
+    lines.insert(7, f"markets failing zero-sum check (> {C.zero_sum_tolerance:.0%} of volume): {flags}")
     lines += ["", "top 5 wallet-market results:"]
     for (w, cid), v in sorted(pnl.items(), key=lambda x: -x[1])[:5]:
         lines.append(f"  {w} {v:>10,.0f} | {titles.get(cid, cid)}")

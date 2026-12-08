@@ -22,6 +22,9 @@ class Config:
     taker_only: bool = False           # False = include maker rows (market makers)
     sleep_s: float = 0.05              # well under 300 req / 10 s
 
+    # checks
+    zero_sum_tolerance: float = 0.01   # flag a market if |sum of wallet PnL| > 1% of its volume
+
     # output
     out_dir: str = "data"
     trade_columns: tuple = ("proxy_wallet", "condition_id", "outcome_index", "side",
