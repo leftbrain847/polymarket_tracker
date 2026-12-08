@@ -133,7 +133,7 @@ def page_data(by_wallet, markets, cfg=C, now=None, months=None):
         ps = [b["p"] for b in bets if b["p"] is not None]
         avg = statistics.fmean(ps) if ps else 0.0
         band = next(i for i, edge in enumerate(cfg.page_price_bands) if avg < edge or i == len(cfg.page_price_bands) - 1)
-        tier = max(i for i, lo in enumerate(cfg.page_bet_tiers) if len(bets) >= lo)
+        tier = max((i for i, lo in enumerate(cfg.page_bet_tiers) if len(bets) >= lo), default=0)
         groups[(band, tier)].append((w, bets))
     ranked = []
     for g in sorted(groups):

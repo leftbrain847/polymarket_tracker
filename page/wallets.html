@@ -70,7 +70,7 @@ function load(D){M=D.m;const S=D.split;
  shown=100;render();}
 function render(){
  const mw=+$('minw').value||0,mb=+$('minb').value||0,mp=$('maxp').value===''?100:+$('maxp').value;
- const rows=W.filter(r=>r.win>=mw&&r.n>=mb&&(r.avg==null||r.avg<=mp))
+ const rows=W.filter(r=>r.win>=mw&&r.n>=mb&&(r.avg==null||Math.round(r.avg)<=mp))
   .sort((a,b)=>b.win-a.win||b.n-a.n||b.pnl-a.pnl);
  $('cnt').textContent=rows.length.toLocaleString('en-US')+' wallets';$('tot').textContent='of '+W.length.toLocaleString('en-US');
  $('more').hidden=rows.length<=shown;
