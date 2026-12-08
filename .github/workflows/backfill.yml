@@ -1,0 +1,108 @@
+# Backfill: one job per month (in parallel) pulls every resolved market >= the volume floor and every wallet's
+# fills, rolled up to positions, and uploads them as assets of the `backfill` release. Then one job scores all
+# wallets and pushes the report + top wallets to the `results` branch (never main).
+name: backfill
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src/**", ".github/workflows/backfill.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backfill
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # create the release that holds the data
+    outputs:
+      months: ${{ steps.m.outputs.months }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - id: m
+        shell: bash
+        run: |
+          echo "months=$(cd src && python3 -c 'import json,config;print(json.dumps(list(config.CONFIG.months)))')" >> "$GITHUB_OUTPUT"
+      - name: Make sure the data release exists
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --prerelease --title "Backfill data" \
+              --notes "Public Polymarket fills rolled up per wallet per market, one set of files per month. Rebuilt by the backfill workflow."
+
+  pull:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    permissions:
+      contents: write   # upload this month's files to the release
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        month: ${{ fromJSON(needs.plan.outputs.months) }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Pull ${{ matrix.month }}
+        shell: bash
+        run: python3 src/pull.py "${{ matrix.month }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ matrix.month }}
+        run: |
+          tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/*_"$MONTH".*
+
+  analyze:
+    needs: pull
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # push the results branch, upload wallet_stats to the release
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Download all months
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -D in -p 'markets_*' -p 'positions_*' -p 'resolutions_*' -p 'report_*'
+          cat in/report_*.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Score wallets
+        shell: bash
+        run: python3 src/analyze.py in results | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish results
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber results/wallet_stats.csv.gz
+          cp in/report_*.txt results/
+          rm results/wallet_stats.csv.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan results
+          git add -f results
+          git commit -q -m "backfill results ${GITHUB_SHA::7} $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:results

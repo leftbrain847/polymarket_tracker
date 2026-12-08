@@ -1,12 +1,13 @@
 # polymarket_tracker
 
-Finds Polymarket wallets that win persistently (not one lucky bet) and are slow enough to copy. Step 1 is a smoke test: pull every fill on a sample of resolved markets, plus who won, and score profit per wallet per market.
+Finds Polymarket wallets that win persistently (not one lucky bet) and are slow enough to copy. The backfill pulls every wallet's fills on every resolved market over $10k for 12 months, scores each wallet against the prices it paid, and tests whether first-half winners keep winning in the second half.
 
 ## Run
 ```
-python3 src/smoke_test.py   # settings in src/config.py; writes data/
+python3 src/pull.py 2026-01        # one month -> out/*.csv.gz (settings in src/config.py)
+python3 src/analyze.py out results  # wallet_stats.csv.gz, top_wallets.json, report.txt
 ```
-In GitHub Actions: the `smoke_test` workflow runs on merge to main and pushes results to the `smoke_results` branch.
+In GitHub Actions: the `backfill` workflow runs on merge to main (one job per month in parallel), stores month files on the `backfill` release and pushes the report and top wallets to the `results` branch.
 
 ## Test
 ```

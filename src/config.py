@@ -8,27 +8,60 @@ class Config:
     gamma_base: str = "https://gamma-api.polymarket.com"
     data_base: str = "https://data-api.polymarket.com"
 
-    # market selection: smoke test uses mid-size markets so no pull hits the page cap
-    n_markets: int = 20
-    min_volume_usd: float = 20_000
-    max_volume_usd: float = 500_000
-    end_date_min: str = "2026-09-01"   # markets that ended after this date
-    categories: list = field(default_factory=list)  # empty = all
+    # backfill window: one GitHub Actions job per month, run in parallel
+    months: tuple = ("2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05",
+                     "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11")
+    split_month: str = "2026-06"       # persistence test: rank on months before, test on this and after
+    min_volume_usd: float = 10_000     # skip thin markets
 
     # trade pull
-    batch_size: int = 5                # conditions per call (API max 20)
+    batch_size: int = 20               # conditions per call (API max 20) for ordinary markets
+    big_market_usd: float = 1_000_000  # markets above this are pulled alone, so a cap hits only them
     page_limit: int = 1000             # API max rows per page
-    max_pages_per_batch: int = 100     # safety cap; truncation is reported
-    taker_only: bool = False           # False = include maker rows (market makers)
-    sleep_s: float = 0.05              # well under 300 req / 10 s
+    max_pages_per_batch: int = 3000    # ~3M fills; a batch over this is reported and left unscored
+    taker_only: bool = False           # False = include maker rows
+    sleep_s: float = 0.02
 
-    # checks
-    zero_sum_tolerance: float = 0.01   # flag a market if |sum of wallet PnL| > 1% of its volume
+    # scoring
+    min_markets: int = 10              # a wallet needs this many scored markets to be ranked
+    min_markets_per_half: int = 5      # ...and this many in each half for the persistence test
+    fast_lead_hours: float = 1.0       # median entry this close to the end = hard to copy
+    many_fills_per_market: float = 100 # bot / market-maker style
+    top_n: int = 500                   # wallets written to the results page
+    bets_per_wallet: int = 60          # bet rows kept per top wallet
+
+    # categories: first keyword found in question / event title / slug wins (lowercase)
+    categories: tuple = (
+        ("Esports", ("lol:", "league of legends", "counter-strike", "cs2", "dota", "valorant", "esports")),
+        ("NFL", ("nfl", "super bowl", "falcons", "chiefs", "eagles", "cowboys", "49ers", "packers")),
+        ("NBA", ("nba", "lakers", "celtics", "knicks", "warriors", "pacers", "raptors", "bulls")),
+        ("MLB", ("mlb", "world series", "yankees", "dodgers", "brewers", "cubs", "blue jays", "orioles")),
+        ("NHL", ("nhl", "stanley cup", "maple leafs", "senators", "oilers", "rangers")),
+        ("Tennis", ("atp", "wta", "open:", "wimbledon", "roland garros", "tennis")),
+        ("Soccer", ("premier league", "la liga", "serie a", "bundesliga", "ligue 1", "champions league",
+                    "mls", " fc", "win on 20", "uefa", "world cup")),
+        ("College sports", ("ncaa", "college", "state vs", "university")),
+        ("Politics", ("election", "president", "senate", "congress", "trump", "governor", "mayor",
+                      "parliament", "prime minister", "nominee", "poll")),
+        ("Geopolitics", ("iran", "israel", "ukraine", "russia", "china", "ceasefire", "war", "hormuz", "nato")),
+        ("Crypto", ("bitcoin", "btc", "ethereum", "eth ", "solana", "crypto", "up or down")),
+        ("Economy", ("fed ", "interest rate", "cpi", "inflation", "gdp", "recession", "jobs report", "tariff")),
+        ("Culture", ("oscar", "grammy", "album", "movie", "box office", "tweet", "spotify", "mrbeast")),
+        ("Weather", ("temperature", "hurricane", "weather", "rain")),
+        ("Sports other", (" vs. ", " vs ", "spread:", "o/u", "ufc", "f1", "golf", "pga")),
+    )
 
     # output
-    out_dir: str = "data"
-    trade_columns: tuple = ("proxy_wallet", "condition_id", "outcome_index", "side",
-                            "size", "price", "timestamp", "transaction_hash")
+    out_dir: str = "out"
+    release_tag: str = "backfill"      # month files are uploaded as assets of this release
 
 
 CONFIG = Config()
+
+
+def category_of(text, cfg=CONFIG):
+    t = (text or "").lower()
+    for name, words in cfg.categories:
+        if any(w in t for w in words):
+            return name
+    return "Other"
