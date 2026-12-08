@@ -74,7 +74,20 @@ jobs:
           persist-credentials: false
       - name: Pull ${{ matrix.month }}
         shell: bash
-        run: python3 src/pull.py "${{ matrix.month }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          mkdir -p out
+          python3 src/pull.py "${{ matrix.month }}" 2>&1 | tee out/log_${{ matrix.month }}.txt | tail -c 60000 >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the log of a failed pull
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ matrix.month }}
+        run: |
+          # job logs aren't readable outside GitHub's UI; the release keeps the last failure's log per month
+          tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
+          [ -f out/log_"$MONTH".txt ] && tail -c 200000 out/log_"$MONTH".txt > out/failed_"$MONTH".txt
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/failed_"$MONTH".txt || true
       - name: Upload to release
         shell: bash
         env:
