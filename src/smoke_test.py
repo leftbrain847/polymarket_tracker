@@ -131,7 +131,7 @@ def main():
         fills[c] = fills.get(c, 0) + 1
     sides = {s: sum(1 for t in trades if t["side"] == s) for s in ("BUY", "SELL")}
     lines = [
-        f"markets: {len(markets)}",
+        f"markets: {len(cond_ids)}",
         f"fills: {len(trades)} (BUY {sides['BUY']}, SELL {sides['SELL']})",
         f"unique wallets: {len({w for w, _ in pnl})}",
         f"markets with payouts: {len({c for c, _ in payout})} / {len(cond_ids)}",
@@ -143,8 +143,14 @@ def main():
     ]
     sums = market_sums(pnl)
     flags = 0
+    skip = {**{c: "no payout" for c in unresolved}, **{c: "unlabeled fills" for c in unlabeled},
+            **{c: "truncated" for c in trunc}}
     for cid in cond_ids:
-        s_ = sums.get(cid, 0)
+        if cid in skip or cid not in sums:
+            reason = skip.get(cid, "no fills")
+            lines.append(f"  {fills.get(cid, 0):>7} | {vol[cid]:>11,.0f} | {'SKIP':>10} | {reason}: {titles[cid]}")
+            continue
+        s_ = sums[cid]
         flag = abs(s_) > C.zero_sum_tolerance * max(vol[cid], 1)
         flags += flag
         lines.append(f"  {fills.get(cid, 0):>7} | {vol[cid]:>11,.0f} | {s_:>10,.0f} | "
@@ -159,6 +165,8 @@ def main():
         f.write(text + "\n")
     if not trades:
         sys.exit("FAIL: no trades returned")
+    if not sums:
+        sys.exit("FAIL: no market could be scored")
 
 
 if __name__ == "__main__":
