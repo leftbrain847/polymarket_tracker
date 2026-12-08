@@ -1,15 +1,16 @@
-# PROJECT_NAME
+# polymarket_tracker
 
-One line: what this does and who it's for.
+Finds Polymarket wallets that win persistently (not one lucky bet) and are slow enough to copy. Step 1 is a smoke test: pull every fill on a sample of resolved markets, plus who won, and score profit per wallet per market.
 
 ## Run
 ```
-# exact commands from a clean clone
+python3 src/smoke_test.py   # settings in src/config.py; writes data/
 ```
+In GitHub Actions: the `smoke_test` workflow runs on merge to main and pushes results to the `smoke_results` branch.
 
 ## Test
 ```
-# exact test command (CI runs the same thing)
+pytest -q
 ```
 
 ## Deployed
