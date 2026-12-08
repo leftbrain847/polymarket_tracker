@@ -132,15 +132,38 @@ def test_analyze_end_to_end(tmp_path):
         _gz(ind / f"positions_{month}.csv.gz", ["wallet", "cid", "outcome", "buy_cash", "buy_sh", "sell_cash",
                                                 "sell_sh", "fills", "first_ts", "last_ts"], [r for r in pos if r[1] in ids])
         (ind / f"report_{month}.txt").write_text("run=42\n" + month + ": ok\n")
-    old = (analyze.C.months, analyze.C.min_months_ok)
-    analyze.C.months, analyze.C.min_months_ok = ("2026-01", "2026-07"), 2
+    old = (analyze.C.months_override, analyze.C.min_months_ok)
+    analyze.C.months_override, analyze.C.min_months_ok = ("2026-01", "2026-07"), 2
     try:
         analyze.main(str(ind), str(out), run_id="42")
-        with pytest.raises(SystemExit):  # stale files from another run are refused
+        with pytest.raises(SystemExit):  # months this run pulled must come from this run
             analyze.main(str(ind), str(tmp_path / "o2"), run_id="43")
+        # a nightly run that pulled only 2026-07 reuses 2026-01 from the earlier run
+        (ind / "report_2026-07.txt").write_text("run=44\n2026-07: ok\n")
+        analyze.main(str(ind), str(tmp_path / "o3"), run_id="44", pulled=["2026-07"])
+        page = json.load(open(tmp_path / "o3" / "wallets_page.json"))
+        sharp = next(w for w in page["w"] if w[0] == "0xsharp")
+        assert sharp[1] == 12 and sharp[2] == 12 and len(sharp[7]) == 12
+        assert page["months"] == ["2026-01", "2026-07"] and len(page["m"]) == 12
     finally:
-        analyze.C.months, analyze.C.min_months_ok = old
+        analyze.C.months_override, analyze.C.min_months_ok = old
     top = json.load(open(out / "top_wallets.json"))
     assert [w["wallet"] for w in top["wallets"]] == ["0xsharp", "0xfish"]
     assert top["wallets"][0]["win_pct"] == 100 and top["wallets"][0]["pnl"] == 840
     assert "Persistence" in open(out / "report.txt").read()
+
+
+def test_rolling_window():
+    from datetime import datetime
+    from config import window
+    assert window(3, datetime(2026, 2, 10)) == ("2025-12", "2026-01", "2026-02")
+    assert len(window(12)) == 12
+
+
+def test_nightly_pulls_newest_and_missing_months():
+    import plan
+    from config import Config
+    cfg = Config(months_override=("2026-01", "2026-02", "2026-03", "2026-04"), nightly_months=2)
+    have = ["report_2026-01.txt", "report_2026-03.txt", "positions_2026-02.csv.gz"]
+    assert plan.months_to_pull("schedule", have, cfg) == ["2026-02", "2026-03", "2026-04"]
+    assert plan.months_to_pull("push", have, cfg) == ["2026-01", "2026-02", "2026-03", "2026-04"]

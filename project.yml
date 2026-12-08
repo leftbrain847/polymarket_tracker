@@ -2,7 +2,7 @@
 theme: ""             # one of the index's config.themes
 tags: []              # from the index's config.tags; new tags lowercase_with_underscores
 what: "Find persistent, copyable Polymarket winners from every wallet's fills"              # one line on what this is
-next: "Read the 12-month backfill: do first-half winners keep beating their prices?"              # the next step
+next: "Check the first nightly feed on the living page; then alerts for top wallets"              # the next step
 active: true         # true pulls this repo's tasks into J's queue
 public: false         # informational; each sprint day's snapshot decides publishing
 settings_done: false  # J sets the repo settings listed in CLAUDE.md, then this flips to true

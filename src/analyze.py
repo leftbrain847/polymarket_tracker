@@ -111,14 +111,48 @@ def persistence(by_wallet, cfg=C):
     return lines, {p[0]: p[2]["z"] for p in pairs}
 
 
-def usable_months(in_dir, run_id, cfg=C):
-    """Months from config whose report came from this run (stale files from an older run are ignored)."""
+def usable_months(in_dir, run_id, cfg=C, pulled=None):
+    """Window months with data. Months this run pulled must carry this run's id (so a failed pull can't pass off
+    an older file as new); months it didn't pull are reused from earlier runs."""
+    pulled = set(cfg.months if pulled is None else pulled)
     ok, missing = [], []
     for month in cfg.months:
         path = os.path.join(in_dir, f"report_{month}.txt")
         first = open(path).readline().strip() if os.path.exists(path) else ""
-        (ok if os.path.exists(path) and (run_id is None or first == f"run={run_id}") else missing).append(month)
+        fresh = run_id is None or month not in pulled or first == f"run={run_id}"
+        (ok if os.path.exists(path) and fresh else missing).append(month)
     return ok, missing
+
+
+def page_data(by_wallet, markets, cfg=C, now=None):
+    """The living page's file: wallets with enough bets, best win rate first, newest bets first."""
+    ranked = sorted(((w, b) for w, b in by_wallet.items() if len(b) >= cfg.page_min_bets),
+                    key=lambda x: (-sum(b["won"] for b in x[1]) / len(x[1]), -len(x[1])))[:cfg.page_max_wallets]
+    cids = sorted({b["cid"] for _, bets in ranked for b in bets})
+    idx = {c: i for i, c in enumerate(cids)}
+    firsts = sorted(b["first"] for _, bets in ranked for b in bets)
+    wallets = []
+    for w, bets in ranked:
+        outs = {}
+        rows = []
+        for b in sorted(bets, key=lambda b: -b["first"])[:cfg.page_bets_per_wallet]:
+            if b["cid"] not in outs:
+                outs[b["cid"]] = json.loads(markets[b["cid"]]["outcomes"] or "[]")
+            o = outs[b["cid"]]
+            side = o[b["held"]] if b["held"] is not None and b["held"] < len(o) else "Sold out"
+            rows.append([idx[b["cid"]], side, round(b["wager"], 2), round(b["payout_if_hit"], 2), round(b["pnl"], 2),
+                         b["fills"], b.get("win_fills", 0), int(b["won"]),
+                         None if b["p"] is None else round(b["p"], 3), b["hit"], b["first"], b["first"]])
+        split = firsts[len(firsts) // 2]
+        early = [b for b in bets if b["first"] < split]
+        late = [b for b in bets if b["first"] >= split]
+        wallets.append([w, len(bets), sum(b["won"] for b in bets), len(early), sum(b["won"] for b in early),
+                        len(late), sum(b["won"] for b in late), rows])
+    return {"updated": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%d"),
+            "months": [cfg.months[0], cfg.months[-1]],
+            "split": firsts[len(firsts) // 2] if firsts else 0,
+            "m": [[markets[c]["question"], markets[c]["category"], markets[c]["end"][:10]] for c in cids],
+            "w": wallets}
 
 
 def load(in_dir, months):
@@ -141,9 +175,9 @@ def load(in_dir, months):
     return markets, pays, legs
 
 
-def main(in_dir, out_dir, run_id=None):
+def main(in_dir, out_dir, run_id=None, pulled=None):
     os.makedirs(out_dir, exist_ok=True)
-    months, missing = usable_months(in_dir, run_id)
+    months, missing = usable_months(in_dir, run_id, pulled=pulled)
     if len(months) < C.min_months_ok:
         sys.exit(f"FAIL: only {len(months)} months from this run ({missing} missing or stale); not publishing")
     markets, pays, legs = load(in_dir, months)
@@ -209,6 +243,8 @@ def main(in_dir, out_dir, run_id=None):
                               round(b["wager"], 2), round(b["payout_if_hit"], 2), round(b["pnl"], 2), b["fills"], b["win_fills"],
                               int(b["won"]), None if b["p"] is None else round(b["p"], 3),
                               None if b["lead_h"] is None else round(b["lead_h"], 1)] for b in bets]})
+    with open(f"{out_dir}/wallets_page.json", "w") as f:
+        json.dump(page_data(by_wallet, markets), f, separators=(",", ":"))
     with open(f"{out_dir}/top_wallets.json", "w") as f:
         json.dump({"markets": [[markets[c]["question"], markets[c]["category"], markets[c]["end"][:10]]
                                for c in mlist], "wallets": top}, f, separators=(",", ":"))
@@ -241,4 +277,5 @@ def main(in_dir, out_dir, run_id=None):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], os.environ.get("GITHUB_RUN_ID"))
+    pulled = os.environ.get("PULLED_MONTHS")
+    main(sys.argv[1], sys.argv[2], os.environ.get("GITHUB_RUN_ID"), json.loads(pulled) if pulled else None)
