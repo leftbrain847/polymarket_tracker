@@ -7,7 +7,7 @@ Finds Polymarket wallets that win persistently (not one lucky bet) and are slow 
 python3 src/pull.py 2026-01        # one month -> out/*.csv.gz (settings in src/config.py)
 python3 src/analyze.py out results  # wallet_stats.csv.gz, top_wallets.json, report.txt
 ```
-In GitHub Actions: the `backfill` workflow runs on merge to main (one job per month in parallel), stores month files on the `backfill` release and pushes the report and top wallets to the `results` branch.
+In GitHub Actions: the `backfill` workflow runs on merge to main (one job per month in parallel), stores month files on the `backfill` release and pushes the report and top wallets to the `results` branch. It runs when `runs/backfill.txt` or the workflow changes on main; to re-run, edit `runs/backfill.txt` in a PR.
 
 ## Test
 ```

@@ -51,7 +51,8 @@ def test_share_balance_check_flags_missing_side():
     p = pull.Positions()
     ok = [{"proxy_wallet": "a", "condition_id": "0xm", "outcome_index": 0, "side": "BUY", "size": "5", "price": "0.5", "timestamp": 1},
           {"proxy_wallet": "b", "condition_id": "0xm", "outcome_index": 1, "side": "BUY", "size": "5", "price": "0.5", "timestamp": 1}]
-    bad = [{"proxy_wallet": "a", "condition_id": "0xn", "outcome_index": 0, "side": "SELL", "size": "5", "price": "0.5", "timestamp": 1}]
+    bad = [{"proxy_wallet": "a", "condition_id": "0xn", "outcome_index": 0, "side": "SELL", "size": "5", "price": "0.5", "timestamp": 1},
+           {"proxy_wallet": "b", "condition_id": "0xn", "outcome_index": 1, "side": "BUY", "size": "5", "price": "0.5", "timestamp": 1}]
     p.add(ok + bad)
     assert p.unbalanced() == {"0xn"}
 

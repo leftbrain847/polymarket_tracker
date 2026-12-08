@@ -67,10 +67,10 @@ class Positions:
             del self.p[k]
 
     def unbalanced(self, tol=0.01):
-        """Markets where some outcome's net shares across all wallets are negative, or outcomes differ.
+        """Markets where outcomes' net shares, summed over all wallets, differ.
 
-        Every share in existence was minted as a full set, so summed over all wallets each outcome's net
-        shares should be >= 0 and equal. A failure means fills are missing or sides are not wallet-relative.
+        Shares are minted and merged as full sets, so summed over all wallets each outcome's net shares
+        should be equal. A failure means fills are missing or sides are not wallet-relative.
         """
         net = defaultdict(lambda: defaultdict(float))
         for (_, cid, oi), a in self.p.items():
@@ -79,7 +79,8 @@ class Positions:
         for cid, by in net.items():
             vals = list(by.values())
             scale = max(1.0, max(abs(v) for v in vals))
-            if min(vals) < -tol * scale or (len(vals) > 1 and max(vals) - min(vals) > tol * scale):
+            # equal across outcomes is the invariant (merges, which aren't in the feed, can push all below 0 together)
+            if len(vals) > 1 and max(vals) - min(vals) > tol * scale:
                 bad.add(cid)
         return bad
 
@@ -133,7 +134,7 @@ def main(month):
     keep = {m["cid"] for m in markets}
 
     res = api.fetch_resolutions(sorted(keep))  # results first, so each fill can be scored as it streams in
-    pays = payouts_for(res, gamma)
+    pays = payouts_for(res, {c: gamma[c] for c in keep})
     pay_only = {c: v[0] for c, v in pays.items()}
     pos = Positions()
     fills, truncated = 0, set()

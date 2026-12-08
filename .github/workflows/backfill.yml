@@ -69,7 +69,9 @@ jobs:
           MONTH: ${{ matrix.month }}
         run: |
           tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
-          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/*_"$MONTH".*
+          # data first, report (which carries the run id) last, so a half-finished upload never looks current
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/markets_"$MONTH".csv.gz out/positions_"$MONTH".csv.gz out/resolutions_"$MONTH".csv.gz
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/report_"$MONTH".txt
 
   analyze:
     needs: pull
