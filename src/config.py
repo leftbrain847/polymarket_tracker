@@ -13,6 +13,8 @@ class Config:
     nightly_months: int = 2            # the nightly run re-pulls only the newest months (plus any missing)
     min_volume_usd: float = 10_000     # skip thin markets
 
+    gamma_max_offset: int = 1900       # Gamma answers 422 "offset too large" past ~2,000; markets are listed per day
+
     # trade pull
     batch_size: int = 20               # conditions per call (API max 20) for ordinary markets
     big_market_usd: float = 1_000_000  # markets above this are pulled alone, so a cap hits only them

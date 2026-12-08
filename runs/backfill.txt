@@ -1,3 +1,4 @@
 # Edit this file in a PR to re-run the backfill on merge.
 2026-12-07 first 12-month run
 2026-12-08 re-run with failure logs kept on the release
+2026-12-08 re-run after listing markets per day (Gamma offset cap)

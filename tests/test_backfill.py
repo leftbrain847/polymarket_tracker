@@ -62,8 +62,38 @@ def test_fetch_markets_stops_when_offset_is_ignored(monkeypatch):
     page = [{"conditionId": "0x1"}, {"conditionId": "0x2"}]
     calls = []
     monkeypatch.setattr(api, "get", lambda url, params: calls.append(1) or page)
-    assert len(api.fetch_markets("2026-01-01", "2026-02-01")) == 2
-    assert len(calls) == 2
+    assert len(api.fetch_markets_window("2026-01-01", "2026-01-02")) == 2
+    assert len(calls) == 1  # a short page ends the list
+    full = [{"conditionId": f"0x{i}"} for i in range(500)]
+    calls.clear()
+    monkeypatch.setattr(api, "get", lambda url, params: calls.append(1) or full)  # same full page every time
+    assert len(api.fetch_markets_window("2026-01-01", "2026-01-02")) == 500
+    assert len(calls) == 2  # the repeat adds nothing new, so it stops
+
+
+def test_fetch_markets_lists_one_day_at_a_time(monkeypatch):
+    import api
+    seen = []
+
+    def fake(url, params):
+        seen.append((params["end_date_min"], params["end_date_max"], params["offset"]))
+        if params["offset"]:
+            return []
+        return [{"conditionId": "0x" + params["end_date_min"]}, {"conditionId": "0xshared"}]
+    monkeypatch.setattr(api, "get", fake)
+    rows = api.fetch_markets("2026-02-27", "2026-03-02")
+    assert [w[:2] for w in seen if w[2] == 0] == [("2026-02-27", "2026-02-28"), ("2026-02-28", "2026-03-01"),
+                                                  ("2026-03-01", "2026-03-02")]
+    assert len(rows) == 4  # 3 day-specific + 1 shared, de-duplicated
+    assert max(w[2] for w in seen) <= api.C.gamma_max_offset
+
+
+def test_fetch_markets_fails_loudly_past_the_offset_cap(monkeypatch):
+    import api
+    n = iter(range(10 ** 6))
+    monkeypatch.setattr(api, "get", lambda url, params: [{"conditionId": f"0x{next(n)}"} for _ in range(500)])
+    with pytest.raises(SystemExit):
+        api.fetch_markets_window("2026-01-01", "2026-01-02")
 
 
 def test_score_bet_held_side_and_implied_chance():

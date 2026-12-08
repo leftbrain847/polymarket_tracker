@@ -98,6 +98,7 @@ jobs:
           # drop the old report first, then data, then the new report (which carries the run id): a half-finished
           # upload has no report, so the next nightly run sees the month as missing and pulls it again
           gh release delete-asset "$tag" report_"$MONTH".txt -R "$GITHUB_REPOSITORY" -y || true
+          gh release delete-asset "$tag" failed_"$MONTH".txt -R "$GITHUB_REPOSITORY" -y || true   # an old failure log would mislead
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/markets_"$MONTH".csv.gz out/positions_"$MONTH".csv.gz out/resolutions_"$MONTH".csv.gz
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/report_"$MONTH".txt
 
