@@ -29,10 +29,34 @@ def get(url, params):
     raise SystemExit(f"Gave up on {url}?{q} after retries: {last}")
 
 
+def day_windows(end_min, end_max):
+    """[start, end) pairs, one per day: Gamma refuses offsets past ~2,000, and a month can hold more markets than that."""
+    from datetime import date, timedelta
+    d, stop = date.fromisoformat(end_min), date.fromisoformat(end_max)
+    out = []
+    while d < stop:
+        out.append((d.isoformat(), (d + timedelta(days=1)).isoformat()))
+        d += timedelta(days=1)
+    return out
+
+
 def fetch_markets(end_min, end_max):
-    """Closed markets that ended in [end_min, end_max), at or above the volume floor."""
+    """Closed markets that ended in [end_min, end_max), at or above the volume floor, listed one day at a time."""
+    rows, seen = [], set()
+    for lo, hi in day_windows(end_min, end_max):
+        for m in fetch_markets_window(lo, hi):
+            cid = (m.get("conditionId") or "").lower()
+            if cid and cid not in seen:
+                seen.add(cid)
+                rows.append(m)
+    return rows
+
+
+def fetch_markets_window(end_min, end_max):
     rows, offset, seen = [], 0, set()
     while True:
+        if offset > C.gamma_max_offset:
+            raise SystemExit(f"FAIL: more than {C.gamma_max_offset} markets ended {end_min}..{end_max}; split finer")
         page = get(f"{C.gamma_base}/markets", {
             "closed": "true", "limit": 500, "offset": offset,
             "volume_num_min": C.min_volume_usd,
