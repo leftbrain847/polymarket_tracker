@@ -38,7 +38,7 @@ a{color:inherit}.scroll{overflow-x:auto}
 <section class="band">
 <p class="mute small" id="src">polymarket_tracker · loading the latest data…</p>
 <h1>Polymarket wallets by win rate</h1>
-<p>A win is a bet the wallet ended up profiting on. <b>Earlier</b> and <b>Later</b> are its win rate in the first and second half of the period, which shows whether it kept winning. <b>Avg price</b> is what it paid on average for its side: winning at 90¢+ means backing heavy favourites.</p>
+<p>A win is a bet the wallet ended up profiting on. <b>Earlier</b> and <b>Later</b> are its win rate on bets placed before and after the middle of the period, which shows whether it kept winning. <b>Avg price</b> is what it paid on average for its side: winning at 90¢+ means backing heavy favourites.</p>
 <form class="filters" onsubmit="return false">
  <label>Min win %<input type="number" id="minw" min="0" max="100" step="5" value="70" inputmode="numeric"></label>
  <label>Min # of bets<input type="number" id="minb" min="1" value="5" inputmode="numeric"></label>
@@ -59,13 +59,14 @@ const day=t=>new Date(t*1000).toLocaleDateString('en-US',{month:'short',day:'num
 const pct=(w,n)=>n?Math.round(100*w/n)+'%':'—';
 const $=id=>document.getElementById(id);var shown=100,open=new Set();
 function load(D){M=D.m;const S=D.split;
- W=D.w.map(e=>{const full=e.length===8,b=full?e[7]:e[1];const cats={};let wins=0,pnl=0,ew=0,en=0,lw=0,ln=0,ps=[];
+ W=D.w.map(e=>{const full=e.length===12,b=full?e[11]:e[1];const cats={};let wins=0,pnl=0,ew=0,en=0,lw=0,ln=0,ps=[];
   for(const x of b){const c=M[x[0]][1];cats[c]=(cats[c]||0)+1;wins+=x[7];pnl+=x[4];if(x[8]!=null)ps.push(x[8]);
    if(x[10]<S){en++;ew+=x[7]}else{ln++;lw+=x[7]}}
   const top=Object.entries(cats).sort((a,c)=>c[1]-a[1]);
-  const n=full?e[1]:b.length;wins=full?e[2]:wins;if(full){en=e[3];ew=e[4];ln=e[5];lw=e[6]}
-  return {w:e[0],b:[...b].sort((a,c)=>c[10]-a[10]),n,wins,win:100*wins/n,ew,en,lw,ln,pnl,
-   avg:ps.length?100*ps.reduce((a,c)=>a+c,0)/ps.length:null,cats:Object.keys(cats),cat:top.length?top[0][0]+(top.length>1?' +'+(top.length-1):''):''}});
+  const N=x=>Number(x)||0;const n=full?N(e[1]):b.length;wins=full?N(e[2]):wins;if(full){en=N(e[3]);ew=N(e[4]);ln=N(e[5]);lw=N(e[6])}
+  let avg=ps.length?100*ps.reduce((a,c)=>a+c,0)/ps.length:null,cat=top.length?top[0][0]+(top.length>1?' +'+(top.length-1):''):'';
+  if(full){pnl=N(e[7]);avg=e[8]==null?null:100*N(e[8]);cat=String(e[9])+(N(e[10])>1?' +'+(N(e[10])-1):'')}
+  return {w:e[0],b:[...b].sort((a,c)=>c[10]-a[10]),n,wins,win:n?100*wins/n:0,ew,en,lw,ln,pnl,avg,cats:Object.keys(cats),cat}});
  shown=100;render();}
 function render(){
  const mw=+$('minw').value||0,mb=+$('minb').value||0;
@@ -89,7 +90,7 @@ $('t').addEventListener('click',e=>{const b=e.target.closest('.addr');if(!b)retu
 load(SAMPLE);
 document.getElementById('src').textContent='polymarket_tracker · sample of 15 resolved markets, Aug–Nov 2026 (the nightly feed was not reachable)';
 fetch(FEED,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{
- if(!D||!Array.isArray(D.w)||!Array.isArray(D.m))throw new Error('bad feed');load(D);
+ if(!D||!Array.isArray(D.w)||!Array.isArray(D.m)||!Array.isArray(D.months))throw new Error('bad feed');load(D);
  document.getElementById('src').textContent='polymarket_tracker · resolved markets '+D.months[0]+' to '+D.months[1]+' · updated '+D.updated+' · bets list shows each wallet\'s newest 60';
 }).catch(()=>{});
 }

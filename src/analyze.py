@@ -124,7 +124,7 @@ def usable_months(in_dir, run_id, cfg=C, pulled=None):
     return ok, missing
 
 
-def page_data(by_wallet, markets, cfg=C, now=None):
+def page_data(by_wallet, markets, cfg=C, now=None, months=None):
     """The living page's file: wallets with enough bets, best win rate first, newest bets first."""
     ranked = sorted(((w, b) for w, b in by_wallet.items() if len(b) >= cfg.page_min_bets),
                     key=lambda x: (-sum(b["won"] for b in x[1]) / len(x[1]), -len(x[1])))[:cfg.page_max_wallets]
@@ -146,10 +146,15 @@ def page_data(by_wallet, markets, cfg=C, now=None):
         split = firsts[len(firsts) // 2]
         early = [b for b in bets if b["first"] < split]
         late = [b for b in bets if b["first"] >= split]
+        ps = [b["p"] for b in bets if b["p"] is not None]
+        cats = defaultdict(int)
+        for b in bets:
+            cats[b["category"]] += 1
         wallets.append([w, len(bets), sum(b["won"] for b in bets), len(early), sum(b["won"] for b in early),
-                        len(late), sum(b["won"] for b in late), rows])
+                        len(late), sum(b["won"] for b in late), round(sum(b["pnl"] for b in bets), 2),
+                        round(statistics.fmean(ps), 3) if ps else None, max(cats, key=cats.get), len(cats), rows])
     return {"updated": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%d"),
-            "months": [cfg.months[0], cfg.months[-1]],
+            "months": [(months or cfg.months)[0], (months or cfg.months)[-1]],
             "split": firsts[len(firsts) // 2] if firsts else 0,
             "m": [[markets[c]["question"], markets[c]["category"], markets[c]["end"][:10]] for c in cids],
             "w": wallets}
@@ -244,7 +249,7 @@ def main(in_dir, out_dir, run_id=None, pulled=None):
                               int(b["won"]), None if b["p"] is None else round(b["p"], 3),
                               None if b["lead_h"] is None else round(b["lead_h"], 1)] for b in bets]})
     with open(f"{out_dir}/wallets_page.json", "w") as f:
-        json.dump(page_data(by_wallet, markets), f, separators=(",", ":"))
+        json.dump(page_data(by_wallet, markets, months=months), f, separators=(",", ":"))
     with open(f"{out_dir}/top_wallets.json", "w") as f:
         json.dump({"markets": [[markets[c]["question"], markets[c]["category"], markets[c]["end"][:10]]
                                for c in mlist], "wallets": top}, f, separators=(",", ":"))
@@ -278,4 +283,6 @@ def main(in_dir, out_dir, run_id=None, pulled=None):
 
 if __name__ == "__main__":
     pulled = os.environ.get("PULLED_MONTHS")
+    if os.environ.get("WINDOW_MONTHS"):
+        C.months_override = tuple(json.loads(os.environ["WINDOW_MONTHS"]))
     main(sys.argv[1], sys.argv[2], os.environ.get("GITHUB_RUN_ID"), json.loads(pulled) if pulled else None)

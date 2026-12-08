@@ -143,7 +143,7 @@ def test_analyze_end_to_end(tmp_path):
         analyze.main(str(ind), str(tmp_path / "o3"), run_id="44", pulled=["2026-07"])
         page = json.load(open(tmp_path / "o3" / "wallets_page.json"))
         sharp = next(w for w in page["w"] if w[0] == "0xsharp")
-        assert sharp[1] == 12 and sharp[2] == 12 and len(sharp[7]) == 12
+        assert sharp[1:8] == [12, 12, 0, 0, 12, 12, 840.0] and sharp[8] == 0.3 and sharp[9] == "NBA" and len(sharp[11]) == 12
         assert page["months"] == ["2026-01", "2026-07"] and len(page["m"]) == 12
     finally:
         analyze.C.months_override, analyze.C.min_months_ok = old

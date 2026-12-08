@@ -28,6 +28,7 @@ jobs:
       contents: write   # create the release that holds the data
     outputs:
       months: ${{ steps.m.outputs.months }}
+      window: ${{ steps.m.outputs.window }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -53,6 +54,8 @@ jobs:
           months=$(cd src && python3 plan.py "$EVENT" $assets)
           echo "pulling: $months" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "months=$months" >> "$GITHUB_OUTPUT"
+          # analyze scores this exact window, so a run that crosses midnight at month end can't shift it
+          echo "window=$(cd src && python3 -c 'import json,config;print(json.dumps(list(config.CONFIG.months)))')" >> "$GITHUB_OUTPUT"
 
   pull:
     needs: plan
@@ -79,7 +82,9 @@ jobs:
           MONTH: ${{ matrix.month }}
         run: |
           tag=$(cd src && python3 -c 'import config;print(config.CONFIG.release_tag)')
-          # data first, report (which carries the run id) last, so a half-finished upload never looks current
+          # drop the old report first, then data, then the new report (which carries the run id): a half-finished
+          # upload has no report, so the next nightly run sees the month as missing and pulls it again
+          gh release delete-asset "$tag" report_"$MONTH".txt -R "$GITHUB_REPOSITORY" -y || true
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/markets_"$MONTH".csv.gz out/positions_"$MONTH".csv.gz out/resolutions_"$MONTH".csv.gz
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber out/report_"$MONTH".txt
 
@@ -106,6 +111,7 @@ jobs:
         shell: bash
         env:
           PULLED_MONTHS: ${{ needs.plan.outputs.months }}
+          WINDOW_MONTHS: ${{ needs.plan.outputs.window }}
         run: python3 src/analyze.py in results | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish results
         shell: bash
