@@ -1,0 +1,29 @@
+months: 2026-01, 2026-02, 2026-03, 2026-04, 2026-05, 2026-06, 2026-07, 2026-08, 2026-09, 2026-10, 2026-11, 2026-12
+markets: 29,825 pulled, 29,232 scored, 0 truncated, 593 failing the share-balance check, 0 without payout, 0 bets with an unknown outcome
+wallets: 1,354,047 with a scored market, 264,501 with >= 10 markets
+luck line: with 264,501 ranked wallets, the top z is about 5.0 even if nobody has skill. z also assumes markets are independent, which multi-outcome events break.
+
+Persistence (are winners still winning out of sample?)
+wallets with >= 5 markets in both halves: 123,891
+  rank correlation of edge, first half vs second: +0.054
+  rank correlation of roi, first half vs second: +0.107
+  rank correlation of win_pct, first half vs second: +0.676
+  top 10% by first-half z (12389 wallets), in the second half: edge +0.003, 60% beat their prices, median ROI -0.1%
+  everyone else (111502 wallets), in the second half:          edge -0.002, 55% beat their prices, median ROI -0.1%
+
+Top 15 by z (hits above what their prices implied), >= 10 markets:
+  0xe6dd9b82b1389d5b86a4837c8c09532a7fab5e33 1166/1928 trades, 351/780 markets, edge +0.249 z  11.2 test_z   n/a pnl $      -2,011 lead    -0.8h Soccer fast
+  0xa0f7b8126599f639aab2353527b6d45ff75ea10c 20/37 trades, 5/12 markets, edge +0.990 z   9.9 test_z  +9.9 pnl $           1 lead  5433.4h NBA 
+  0xdd5fed4265076b74f03f317bd3d6c6ff179bc343 28/79 trades, 1/28 markets, edge +0.990 z   9.9 test_z   n/a pnl $        -252 lead   367.2h NFL 
+  0xbb0bd109b9f0c2a59b8819c466f064cf65ab3790 369/1496 trades, 118/330 markets, edge +0.156 z   9.8 test_z  +3.6 pnl $      17,365 lead    -1.2h Soccer fast
+  0x13997bdbf1b291b7ba65afaf1f0d8e4719ee48c8 1143/2352 trades, 478/585 markets, edge +0.195 z   9.7 test_z  +6.6 pnl $       9,685 lead    -0.7h Soccer fast
+  0xbe20238a0b5a40ea01fdd8d6e39d16e70c29671f 15/28 trades, 2/10 markets, edge +0.989 z   9.5 test_z   n/a pnl $           0 lead  5137.3h NFL 
+  0x2cd5ec8fc8ebb664713f54d5696bbd5cce062c91 21/44 trades, 4/12 markets, edge +0.989 z   9.5 test_z  +0.0 pnl $          -2 lead  2873.0h NBA 
+  0x2d4bf8f846bf68f43b9157bf30810d334ac6ca7a 509/1094 trades, 170/353 markets, edge +0.220 z   9.2 test_z  +5.2 pnl $      84,099 lead  1020.0h Other 
+  0xd60c6fa3d340c3f7d98ec939b45492daf77d2b06 2117/4261 trades, 602/750 markets, edge +0.158 z   8.9 test_z  +5.9 pnl $       5,742 lead    -0.7h Soccer fast
+  0x397e4f7fae63e68fd7be7f318793f3fc4de43d84 3649/6118 trades, 1128/1822 markets, edge +0.081 z   8.8 test_z  +2.7 pnl $      49,971 lead    -0.7h Soccer fast
+  0x3329cfc2b8d8ceb8d198f081bdf4262f421f43a6 939/13226 trades, 111/3997 markets, edge +0.005 z   8.8 test_z  +8.2 pnl $       2,916 lead    19.5h Other 
+  0xef185339944167fa992958c53bc371464a8b4d70 1726/3565 trades, 576/730 markets, edge +0.158 z   8.8 test_z  +6.0 pnl $       6,923 lead    -0.6h Soccer fast
+  0x23f176f17499756cf5f0ebdeca272fd79e2864ef 18/88 trades, 6/10 markets, edge +0.987 z   8.7 test_z   n/a pnl $          14 lead  1850.3h NFL 
+  0xbd43480e670370ca697bd7f375269ecbb9aed5ab 12/24 trades, 1/11 markets, edge +0.987 z   8.7 test_z   n/a pnl $          -0 lead  4317.6h NFL 
+  0x957f691adbd03039025f06d285a5c3e5384499c8 212/452 trades, 167/201 markets, edge +0.324 z   8.6 test_z  +3.2 pnl $       1,001 lead  2924.7h Other 
