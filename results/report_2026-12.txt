@@ -1,0 +1,2 @@
+run=50491843428
+2026-12: 2399 markets >= $10,000, 282 batches, 8,841,109 fills, 229,693 wallets, 0 truncated (0 over the time budget), 1 failing the share-balance check, 0 outside the month dropped, 0 without payout, payout sources {'payouts': 1324, 'gamma_final_price': 1075}, 4,601s
